@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1A1F2E;
+  --color-inklight: #A8B0BE;
+  --color-inkfaint: #6E7787;
+  --color-parchment: #E8DFC8;
+  --color-turmeric: #B8722A;
+  --color-turmericbright: #C98A42;
+  --color-seal: #8B3A3A;
+  --color-herb: #4A6B52;
+  --color-herbbright: #5C8267;
+}

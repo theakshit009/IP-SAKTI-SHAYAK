@@ -1,0 +1,199 @@
+[
+  {
+    "tkdl_id": "AK/3829",
+    "formulation_name": "Ashwagandhadi Churna",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Charaka Samhita", "chapter": "Chikitsa Sthana"},
+    "ingredients": [
+      {"local_name": "Ashwagandha", "botanical_name": "Withania somnifera", "part_used": "Root"},
+      {"local_name": "Pippali", "botanical_name": "Piper longum", "part_used": "Fruit"}
+    ],
+    "therapeutic_indications": ["Joint Pain", "Inflammation", "General Weakness"],
+    "ipc_codes": ["A61K 36/81", "A61P 29/00"],
+    "preparation_details": "The roots and fruits are washed, dried in shade, and powdered finely."
+  },
+  {
+    "tkdl_id": "AK/1045",
+    "formulation_name": "Triphala Churna",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Sushruta Samhita", "chapter": "Sutra Sthana"},
+    "ingredients": [
+      {"local_name": "Amalaki", "botanical_name": "Emblica officinalis", "part_used": "Fruit"},
+      {"local_name": "Haritaki", "botanical_name": "Terminalia chebula", "part_used": "Fruit"},
+      {"local_name": "Bibhitaki", "botanical_name": "Terminalia bellirica", "part_used": "Fruit"}
+    ],
+    "therapeutic_indications": ["Constipation", "Eye Disorders", "Indigestion"],
+    "ipc_codes": ["A61K 36/185", "A61P 1/10"],
+    "preparation_details": "Equal parts of the three fruits are dried and ground into a fine powder."
+  },
+  {
+    "tkdl_id": "AK/2210",
+    "formulation_name": "Haridra Khanda",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Bhaishajya Ratnavali", "chapter": "Sheetapitta Chikitsa"},
+    "ingredients": [
+      {"local_name": "Haridra", "botanical_name": "Curcuma longa", "part_used": "Rhizome"},
+      {"local_name": "Ghrita", "botanical_name": "Clarified Butter", "part_used": "Fat"}
+    ],
+    "therapeutic_indications": ["Allergic Rhinitis", "Urticaria", "Skin Allergies"],
+    "ipc_codes": ["A61K 36/9066", "A61P 37/08"],
+    "preparation_details": "Turmeric powder is fried in ghee and mixed with sugar syrup and other herbs."
+  },
+  {
+    "tkdl_id": "AK/5501",
+    "formulation_name": "Brahmi Ghrita",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Ashtanga Hridaya", "chapter": "Uttara Sthana"},
+    "ingredients": [
+      {"local_name": "Brahmi", "botanical_name": "Bacopa monnieri", "part_used": "Whole plant"},
+      {"local_name": "Vacha", "botanical_name": "Acorus calamus", "part_used": "Rhizome"}
+    ],
+    "therapeutic_indications": ["Cognitive Impairment", "Epilepsy", "Stress"],
+    "ipc_codes": ["A61K 36/68", "A61P 25/28"],
+    "preparation_details": "Herb paste and decoction are boiled with ghee until only the fat remains."
+  },
+  {
+    "tkdl_id": "AK/4092",
+    "formulation_name": "Sitopaladi Churna",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Sarangadhara Samhita", "chapter": "Madhyama Khanda"},
+    "ingredients": [
+      {"local_name": "Sitopala", "botanical_name": "Sugar Candy", "part_used": "Crystal"},
+      {"local_name": "Vamshalochana", "botanical_name": "Bambusa arundinacea", "part_used": "Siliceous concretion"}
+    ],
+    "therapeutic_indications": ["Cough", "Cold", "Bronchitis"],
+    "ipc_codes": ["A61K 36/899", "A61P 11/04"],
+    "preparation_details": "Ingredients are powdered separately, weighed, and mixed uniformly."
+  },
+  {
+    "tkdl_id": "AK/1123",
+    "formulation_name": "Trikatu Churna",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Bhavaprakasha", "chapter": "Haritakyadi Varga"},
+    "ingredients": [
+      {"local_name": "Shunthi", "botanical_name": "Zingiber officinale", "part_used": "Rhizome"},
+      {"local_name": "Maricha", "botanical_name": "Piper nigrum", "part_used": "Fruit"},
+      {"local_name": "Pippali", "botanical_name": "Piper longum", "part_used": "Fruit"}
+    ],
+    "therapeutic_indications": ["Obesity", "Sluggish Digestion", "Asthma"],
+    "ipc_codes": ["A61K 36/906", "A61P 3/04"],
+    "preparation_details": "Equal parts of the three pungent herbs are dried and powdered."
+  },
+  {
+    "tkdl_id": "AK/7834",
+    "formulation_name": "Arjuna Ksheerapaka",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Charaka Samhita", "chapter": "Chikitsa Sthana"},
+    "ingredients": [
+      {"local_name": "Arjuna", "botanical_name": "Terminalia arjuna", "part_used": "Stem bark"},
+      {"local_name": "Ksheera", "botanical_name": "Cow's Milk", "part_used": "Liquid"}
+    ],
+    "therapeutic_indications": ["Cardiovascular Disease", "Hypertension"],
+    "ipc_codes": ["A61K 36/185", "A61P 9/12"],
+    "preparation_details": "Bark powder is boiled with milk and water until the water evaporates."
+  },
+  {
+    "tkdl_id": "AK/6122",
+    "formulation_name": "Dashamoola Kwatha",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Ashtanga Hridaya", "chapter": "Sutra Sthana"},
+    "ingredients": [
+      {"local_name": "Bilva", "botanical_name": "Aegle marmelos", "part_used": "Root"},
+      {"local_name": "Agnimantha", "botanical_name": "Premna integrifolia", "part_used": "Root"}
+    ],
+    "therapeutic_indications": ["Inflammation", "Fever", "Post-natal care"],
+    "ipc_codes": ["A61K 36/75", "A61P 29/00"],
+    "preparation_details": "Ten specific roots are boiled in water and reduced to one-fourth."
+  },
+  {
+    "tkdl_id": "AK/8901",
+    "formulation_name": "Kanchanara Guggulu",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Sarangadhara Samhita", "chapter": "Madhyama Khanda"},
+    "ingredients": [
+      {"local_name": "Kanchanara", "botanical_name": "Bauhinia variegata", "part_used": "Stem bark"},
+      {"local_name": "Guggulu", "botanical_name": "Commiphora mukul", "part_used": "Oleoresin"}
+    ],
+    "therapeutic_indications": ["Hypothyroidism", "Lymph Node Enlargement", "PCOS"],
+    "ipc_codes": ["A61K 36/48", "A61P 5/14"],
+    "preparation_details": "Powdered herbs are pounded with purified Guggulu resin to form pills."
+  },
+  {
+    "tkdl_id": "AK/3345",
+    "formulation_name": "Neem Taila",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Sushruta Samhita", "chapter": "Chikitsa Sthana"},
+    "ingredients": [
+      {"local_name": "Nimba", "botanical_name": "Azadirachta indica", "part_used": "Seed/Leaf"},
+      {"local_name": "Tila Taila", "botanical_name": "Sesamum indicum", "part_used": "Oil"}
+    ],
+    "therapeutic_indications": ["Skin Infections", "Wounds", "Acne"],
+    "ipc_codes": ["A61K 36/58", "A61P 17/02"],
+    "preparation_details": "Neem paste and decoction are processed in sesame oil."
+  },
+  {
+    "tkdl_id": "AK/2984",
+    "formulation_name": "Punarnavadi Kashaya",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Sahasrayogam", "chapter": "Kashaya Prakarana"},
+    "ingredients": [
+      {"local_name": "Punarnava", "botanical_name": "Boerhavia diffusa", "part_used": "Root"},
+      {"local_name": "Nimba", "botanical_name": "Azadirachta indica", "part_used": "Bark"}
+    ],
+    "therapeutic_indications": ["Edema", "Kidney Disorders", "Urinary Tract Infections"],
+    "ipc_codes": ["A61K 36/185", "A61P 13/12"],
+    "preparation_details": "Ingredients are coarsely powdered and boiled in water until reduced."
+  },
+  {
+    "tkdl_id": "AK/5011",
+    "formulation_name": "Shatavari Guda",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Ashtanga Hridaya", "chapter": "Chikitsa Sthana"},
+    "ingredients": [
+      {"local_name": "Shatavari", "botanical_name": "Asparagus racemosus", "part_used": "Tuberous root"},
+      {"local_name": "Guda", "botanical_name": "Jaggery", "part_used": "Sugar base"}
+    ],
+    "therapeutic_indications": ["Menorrhagia", "Dysuria", "General Debility in Women"],
+    "ipc_codes": ["A61K 36/894", "A61P 15/00"],
+    "preparation_details": "Shatavari juice is cooked with jaggery and ghee to a jam-like consistency."
+  },
+  {
+    "tkdl_id": "AK/1722",
+    "formulation_name": "Guduchi Satva",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Ayurveda Sara Sangraha", "chapter": "Satva Prakarana"},
+    "ingredients": [
+      {"local_name": "Guduchi", "botanical_name": "Tinospora cordifolia", "part_used": "Stem"}
+    ],
+    "therapeutic_indications": ["Fever", "Immunity Booster", "Gout"],
+    "ipc_codes": ["A61K 36/19", "A61P 37/04"],
+    "preparation_details": "Crushed fresh stems are soaked in water, macerated, and the starchy sediment is collected."
+  },
+  {
+    "tkdl_id": "AK/6839",
+    "formulation_name": "Mahanarayana Taila",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Bhaishajya Ratnavali", "chapter": "Vatavyadhi Chikitsa"},
+    "ingredients": [
+      {"local_name": "Shatavari", "botanical_name": "Asparagus racemosus", "part_used": "Root"},
+      {"local_name": "Ashwagandha", "botanical_name": "Withania somnifera", "part_used": "Root"},
+      {"local_name": "Tila Taila", "botanical_name": "Sesamum indicum", "part_used": "Oil"}
+    ],
+    "therapeutic_indications": ["Osteoarthritis", "Paralysis", "Muscle Stiffness"],
+    "ipc_codes": ["A61K 36/894", "A61P 19/02"],
+    "preparation_details": "A complex mixture of herb decoctions and pastes is slowly boiled in sesame oil."
+  },
+  {
+    "tkdl_id": "AK/9214",
+    "formulation_name": "Arogyavardhini Vati",
+    "system_of_medicine": "Ayurveda",
+    "classical_reference": {"book_name": "Rasaratna Samuccaya", "chapter": "Kushta Chikitsa"},
+    "ingredients": [
+      {"local_name": "Kutki", "botanical_name": "Picrorhiza kurroa", "part_used": "Root"},
+      {"local_name": "Shuddha Shilajatu", "botanical_name": "Purified Asphaltum", "part_used": "Mineral exudate"}
+    ],
+    "therapeutic_indications": ["Liver Disorders", "Skin Diseases", "Indigestion"],
+    "ipc_codes": ["A61K 35/00", "A61P 1/16"],
+    "preparation_details": "Herbal powders and purified minerals are triturated with neem juice and rolled into pills."
+  }
+]

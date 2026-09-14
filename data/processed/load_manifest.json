@@ -1,0 +1,25 @@
+{
+  "patents_act_1970": {
+    "source_document": "Patents Act, 1970",
+    "num_pages": 72,
+    "total_chars": 245243,
+    "output_file": "patents_act_1970_pages.json"
+  },
+  "biological_diversity_act_2002": {
+    "source_document": "Biological Diversity Act, 2002",
+    "num_pages": 25,
+    "total_chars": 87039,
+    "output_file": "biological_diversity_act_2002_pages.json"
+  },
+  "tk_guidelines_cgpdtm": {
+    "source_document": "CGPDTM Guidelines - Traditional Knowledge & Biological Material",
+    "num_pages": 5,
+    "total_chars": 12366,
+    "output_file": "tk_guidelines_cgpdtm_pages.json"
+  },
+  "tkdl_sample": {
+    "source_document": "TKDL Sample Records",
+    "num_records": 15,
+    "output_file": "tkdl_sample_loaded.json"
+  }
+}
