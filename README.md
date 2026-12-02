@@ -74,7 +74,9 @@ IP-SAKTI/
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt            # lightweight runtime (Gemini embeddings + numpy, ~97 MB RAM)
+# Optional for rebuilding PDFs/ChromaDB or running local BGE mode:
+# pip install -r requirements-local.txt
 ```
 
 Create a `.env` file in the project root with your Gemini API key:
@@ -82,6 +84,7 @@ Create a `.env` file in the project root with your Gemini API key:
 ```env
 GEMINI_API_KEY=your_api_key_here
 # Optional overrides:
+# RETRIEVAL_MODE=gemini          # "gemini" (default, low RAM) or "local" (BGE + ChromaDB)
 # GEMINI_MODEL=gemini-3.6-flash
 # PORT=5000
 # FLASK_DEBUG=false

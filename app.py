@@ -1,24 +1,10 @@
 """
 Phase 3 - Step 2: Flask API wrapping the classification + RAG pipeline.
 
-Loads the embedding model, ChromaDB collection, and Gemini client ONCE at
-startup (not per-request) — BGE weight loading is slow enough that doing it
-per-request would make every query take several extra seconds for no reason.
-
-Run with:
-    export GEMINI_API_KEY=...
-    python3 app.py
-Then POST to http://localhost:5000/query with JSON body:
-    {
-        "question": "Can I patent this?",
-        "classification_answers": {
-            "q1_classical": false,
-            "q2_food_cosmetic": false,
-            "q3_phytopharma": false,
-            "q4_new_drug": false,
-            "q5_proprietary": true
-        }
-    }
+Supports two retrieval modes via RETRIEVAL_MODE env var:
+- "gemini" (default, lightweight ~65 MB RAM for Render Free): uses precomputed
+  gemini-embedding-001 index (data/processed/gemini_index.npz) + numpy.
+- "local": uses local BAAI/bge-base-en-v1.5 + ChromaDB (requires requirements-local.txt).
 """
 import importlib.util
 import os
@@ -28,26 +14,21 @@ from pathlib import Path
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
-
-import chromadb
 from google import genai
 from google.genai import errors as genai_errors
-from sentence_transformers import SentenceTransformer
 
 load_dotenv()
 
-# app.py now lives at the project root, but answergeneration.py and
-# classification.py still live inside scripts/ — add that folder to the
-# import path so a plain `from X import Y` can find them.
 sys.path.insert(0, str(Path(__file__).parent / "scripts"))
 
-from answergeneration import (  # scripts/answergeneration.py
+from answergeneration import (  # noqa: E402
     COLLECTION_NAME,
     DB_DIR,
     EMBEDDING_MODEL,
+    GeminiVectorIndex,
     answer_query as answerQuery,
 )
-from classification import (  # scripts/06_classification.py renamed to classification.py
+from classification import (  # noqa: E402
     CATEGORY_LABELS,
     QUESTIONS,
     build_grounded_query,
@@ -68,28 +49,37 @@ CORS(app, origins=allowed_origins)
 
 # ============================== STARTUP: LOAD ONCE ==============================
 
-print("Loading embedding model (this happens once, not per-request)...")
-EMBED_MODEL = SentenceTransformer(EMBEDDING_MODEL)
-
-CLIENT = chromadb.PersistentClient(path=str(DB_DIR))
-try:
-    COLLECTION = CLIENT.get_collection(COLLECTION_NAME)
-except Exception:
-    print(f"Collection '{COLLECTION_NAME}' not found — building vector DB from processed chunks...")
-    build_script = Path(__file__).parent / "scripts" / "03_build_vector_db.py"
-    spec = importlib.util.spec_from_file_location("build_vector_db", build_script)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    mod.main()
-    CLIENT = chromadb.PersistentClient(path=str(DB_DIR))
-    COLLECTION = CLIENT.get_collection(COLLECTION_NAME)
-
 API_KEY = os.environ.get("GEMINI_API_KEY")
 if not API_KEY:
     raise SystemExit("Set GEMINI_API_KEY before starting the server.")
 GENAI_CLIENT = genai.Client(api_key=API_KEY)
 
-print("Pipeline ready. Starting Flask server...")
+RETRIEVAL_MODE = os.environ.get("RETRIEVAL_MODE", "gemini").strip().lower()
+
+if RETRIEVAL_MODE == "local":
+    import chromadb
+    from sentence_transformers import SentenceTransformer
+
+    print("Loading local BGE embedding model + ChromaDB...")
+    EMBED_MODEL = SentenceTransformer(EMBEDDING_MODEL)
+    CLIENT = chromadb.PersistentClient(path=str(DB_DIR))
+    try:
+        COLLECTION = CLIENT.get_collection(COLLECTION_NAME)
+    except Exception:
+        print(f"Collection '{COLLECTION_NAME}' not found — building vector DB...")
+        build_script = Path(__file__).parent / "scripts" / "03_build_vector_db.py"
+        spec = importlib.util.spec_from_file_location("build_vector_db", build_script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.main()
+        CLIENT = chromadb.PersistentClient(path=str(DB_DIR))
+        COLLECTION = CLIENT.get_collection(COLLECTION_NAME)
+else:
+    print("Loading lightweight Gemini vector index...")
+    EMBED_MODEL = None
+    COLLECTION = GeminiVectorIndex()
+
+print(f"Pipeline ready (mode={RETRIEVAL_MODE}, vectors={COLLECTION.count()}).")
 
 
 # ============================== ROUTES ==============================
@@ -97,12 +87,6 @@ print("Pipeline ready. Starting Flask server...")
 @app.route("/questions", methods=["GET"])
 @app.route("/api/questions", methods=["GET"])
 def get_classification_questions():
-    """
-    Returns the classification question set so the frontend can render the
-    form without hardcoding question text on the client side. Only sends
-    question id + text — the routing logic (if_yes/if_no/source) stays
-    server-side.
-    """
     return jsonify({
         qid: {"text": q["text"]} for qid, q in QUESTIONS.items()
     })
@@ -111,11 +95,6 @@ def get_classification_questions():
 @app.route("/classify", methods=["POST"])
 @app.route("/api/classify", methods=["POST"])
 def classify():
-    """
-    Server-side step-by-step or complete classification endpoint.
-    Accepts {"answers": {qid: bool, ...}} and returns either the next
-    question to ask or the resolved formulation category.
-    """
     body = request.get_json(force=True, silent=True)
     if not isinstance(body, dict):
         return jsonify({"error": "Invalid JSON request body"}), 400
@@ -181,7 +160,11 @@ def query():
 @app.route("/health", methods=["GET"])
 @app.route("/api/health", methods=["GET"])
 def health():
-    return jsonify({"status": "ok", "collection_count": COLLECTION.count()})
+    return jsonify({
+        "status": "ok",
+        "retrieval_mode": RETRIEVAL_MODE,
+        "collection_count": COLLECTION.count(),
+    })
 
 
 @app.route("/", defaults={"path": ""})
@@ -199,7 +182,8 @@ def serve_frontend(path):
         if index_file.is_file():
             return send_from_directory(dist_root, "index.html")
     return jsonify({
-        "message": "IP-SAKTI Sahayak API is running. Run 'cd Frontend && npm run build' to serve the web UI."
+        "message": "IP-SAKTI Sahayak API is running.",
+        "retrieval_mode": RETRIEVAL_MODE,
     }), 200
 
 

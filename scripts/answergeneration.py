@@ -1,15 +1,17 @@
+import json
 import os
 import re
 from pathlib import Path
 
-import chromadb
-from sentence_transformers import SentenceTransformer
+import numpy as np
+from dotenv import load_dotenv
 from google import genai
 from google.genai import errors as genai_errors
-from dotenv import load_dotenv
+from google.genai import types
 
 load_dotenv()
 
+PROC_DIR = Path(__file__).parent.parent / "data" / "processed"
 DB_DIR = Path(__file__).parent.parent / "db"
 COLLECTION_NAME = "ip_sakti_legal_corpus"
 EMBEDDING_MODEL = "BAAI/bge-base-en-v1.5"
@@ -19,11 +21,16 @@ GEMINI_FALLBACK_MODELS = (
     "gemini-3.5-flash",
     "gemini-3.8-flash",
     "gemini-3.7-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
     "gemini-flash-latest",
 )
+GEMINI_EMBED_MODEL = "gemini-embedding-001"
+GEMINI_EMBED_DIM = 768
 TOP_K = 3
 
 ABSTENTION_DISTANCE_THRESHOLD = 0.38
+GEMINI_ABSTENTION_DISTANCE_THRESHOLD = 0.34
 
 SYSTEM_PROMPT = """
     You are IP-SAKTI Sahayak, an assistant that answers questions about Intellectual Property and regulatory guidance for Ayurveda, strictly using the sources provided below. Follow these rules exactly:
@@ -33,6 +40,55 @@ SYSTEM_PROMPT = """
     4. Do not invent section numbers, act names, or citation tags that are not in the SOURCES list below.
     5. Keep the answer plain-language and concise. This is informational guidance, not legal advice — do not state or imply otherwise.
 """
+
+
+class GeminiVectorIndex:
+    """Lightweight in-memory cosine index backed by precomputed Gemini embeddings."""
+
+    def __init__(self, index_path: Path = PROC_DIR / "gemini_index.npz", chunks_path: Path = PROC_DIR / "all_chunks.json"):
+        with open(chunks_path, encoding="utf-8") as f:
+            self.chunks = json.load(f)
+        data = np.load(index_path)
+        self.embeddings = data["embeddings"].astype(np.float32)
+        if len(self.chunks) != self.embeddings.shape[0]:
+            raise ValueError(
+                f"Index mismatch: {len(self.chunks)} chunks vs {self.embeddings.shape[0]} vectors"
+            )
+
+    def count(self) -> int:
+        return len(self.chunks)
+
+    def query(self, query_text: str, genai_client, n_results: int = TOP_K) -> dict:
+        res = genai_client.models.embed_content(
+            model=GEMINI_EMBED_MODEL,
+            contents=query_text,
+            config=types.EmbedContentConfig(
+                task_type="RETRIEVAL_QUERY",
+                output_dimensionality=GEMINI_EMBED_DIM,
+            ),
+        )
+        vec = np.array(res.embeddings[0].values, dtype=np.float32)
+        norm = np.linalg.norm(vec)
+        if norm > 0:
+            vec = vec / norm
+
+        distances = 1.0 - (self.embeddings @ vec)
+        k = min(n_results, len(self.chunks))
+        top_indices = np.argpartition(distances, k - 1)[:k]
+        top_indices = top_indices[np.argsort(distances[top_indices])]
+
+        docs = [self.chunks[i]["text"] for i in top_indices]
+        metas = [
+            {
+                "source_document": self.chunks[i].get("source_document") or "",
+                "act_type": self.chunks[i].get("act_type") or "",
+                "section_number": self.chunks[i].get("section_number") or "",
+                "section_title": self.chunks[i].get("section_title") or "",
+            }
+            for i in top_indices
+        ]
+        dists = [float(distances[i]) for i in top_indices]
+        return {"documents": [docs], "metadatas": [metas], "distances": [dists]}
 
 
 def format_sources(retrieved) -> str:
@@ -112,10 +168,15 @@ def _generate_with_fallback(genai_client, prompt: str) -> str:
     raise last_error
 
 
-def answer_query(query: str, collection, embed_model, genai_client):
-    prefixed_query = QUERY_INSTRUCTION + query
-    query_embedding = embed_model.encode([prefixed_query], normalize_embeddings=True).tolist()
-    retrieved = collection.query(query_embeddings=query_embedding, n_results=TOP_K)
+def answer_query(query: str, collection, embed_model, genai_client, distance_threshold: float | None = None):
+    if isinstance(collection, GeminiVectorIndex):
+        retrieved = collection.query(query, genai_client, n_results=TOP_K)
+        threshold = GEMINI_ABSTENTION_DISTANCE_THRESHOLD if distance_threshold is None else distance_threshold
+    else:
+        prefixed_query = QUERY_INSTRUCTION + query
+        query_embedding = embed_model.encode([prefixed_query], normalize_embeddings=True).tolist()
+        retrieved = collection.query(query_embeddings=query_embedding, n_results=TOP_K)
+        threshold = ABSTENTION_DISTANCE_THRESHOLD if distance_threshold is None else distance_threshold
 
     distances = retrieved.get("distances", [[]])[0]
     if not distances:
@@ -133,7 +194,7 @@ def answer_query(query: str, collection, embed_model, genai_client):
         }
 
     best_distance = float(distances[0])
-    if best_distance > ABSTENTION_DISTANCE_THRESHOLD:
+    if best_distance > threshold:
         return {
             "query": query,
             "answer": (
@@ -165,7 +226,8 @@ def answer_query(query: str, collection, embed_model, genai_client):
         "sources_used": sorted(cited_sources),
         "sources": _build_sources_list(retrieved, cited_sources),
     }
-    
+
+
 TEST_QUERIES = [
     "Can traditional knowledge itself be patented in India?",
     "What is the Section 3(p) bar and what does it exclude from patentability?",
@@ -209,24 +271,27 @@ TEST_QUERIES = [
     "My product is derived from a plant but marketed only as a cosmetic — do drug-related IP rules still apply to me?",
 ]
 
-    
+
 def main():
+    import chromadb
+    from sentence_transformers import SentenceTransformer
+
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise SystemExit("Set GEMINI_API_KEY in your environment before running this script.")
- 
+
     embed_model = SentenceTransformer(EMBEDDING_MODEL)
     client = chromadb.PersistentClient(path=str(DB_DIR))
     collection = client.get_collection(COLLECTION_NAME)
     genai_client = genai.Client(api_key=api_key)
- 
+
     for query in TEST_QUERIES:
         print("=" * 80)
         print(f"QUERY: {query}")
         print("=" * 80)
- 
+
         result = answer_query(query, collection, embed_model, genai_client)
- 
+
         if result["abstained"]:
             print(f"\n[ABSTAINED — best_distance={result['best_distance']:.4f}]")
             print(result["answer"])
@@ -235,13 +300,11 @@ def main():
                   f"sources_used={result['sources_used']}]")
             print(result["answer"])
             if result["citation_problems"]:
-                print("\n  ⚠ CITATION PROBLEMS:")
+                print("\n  CITATIONS WARNING:")
                 for p in result["citation_problems"]:
                     print(f"    - {p}")
         print()
- 
- 
+
+
 if __name__ == "__main__":
     main()
- 
-
