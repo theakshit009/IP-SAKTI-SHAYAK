@@ -143,13 +143,47 @@ def classify_from_answers(answers: dict) -> str:
                                 "q3_phytopharma": False, "q4_new_drug": True})
         -> "NEW_NON_CLASSICAL_DRUG"
     """
+    if not isinstance(answers, dict):
+        raise ValueError("classification_answers must be an object mapping question IDs to booleans")
     current = START_QUESTION
     while current not in CATEGORY_LABELS:
         if current not in answers:
             raise ValueError(f"Missing answer for '{current}' — classification incomplete")
+        val = answers[current]
+        if not isinstance(val, bool):
+            raise ValueError(f"Answer for '{current}' must be a boolean")
         node = QUESTIONS[current]
-        current = node["if_yes"] if answers[current] else node["if_no"]
+        current = node["if_yes"] if val else node["if_no"]
     return current
+
+
+def next_question_or_category(answers: dict) -> dict:
+    """
+    Walks the decision tree with partial or complete {question_id: bool} answers.
+    Returns either the next unanswered question or the resolved category.
+    """
+    if not isinstance(answers, dict):
+        raise ValueError("answers must be an object mapping question IDs to booleans")
+    current = START_QUESTION
+    while current not in CATEGORY_LABELS:
+        if current not in answers:
+            return {
+                "complete": False,
+                "next_question": {
+                    "id": current,
+                    "text": QUESTIONS[current]["text"],
+                },
+            }
+        val = answers[current]
+        if not isinstance(val, bool):
+            raise ValueError(f"Answer for '{current}' must be a boolean")
+        node = QUESTIONS[current]
+        current = node["if_yes"] if val else node["if_no"]
+    return {
+        "complete": True,
+        "category": current,
+        "category_label": CATEGORY_LABELS[current],
+    }
 
 
 def classify_interactive() -> tuple[str, dict]:

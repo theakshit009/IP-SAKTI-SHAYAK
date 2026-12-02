@@ -1,19 +1,26 @@
-import os 
+import os
 import re
 from pathlib import Path
 
 import chromadb
 from sentence_transformers import SentenceTransformer
 from google import genai
+from google.genai import errors as genai_errors
 from dotenv import load_dotenv
 
-load_dotenv() 
+load_dotenv()
 
 DB_DIR = Path(__file__).parent.parent / "db"
 COLLECTION_NAME = "ip_sakti_legal_corpus"
 EMBEDDING_MODEL = "BAAI/bge-base-en-v1.5"
 QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
-GEMINI_MODEL = "gemini-3.6-flash"
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash")
+GEMINI_FALLBACK_MODELS = (
+    "gemini-3.5-flash",
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-flash-latest",
+)
 TOP_K = 3
 
 ABSTENTION_DISTANCE_THRESHOLD = 0.38
@@ -27,22 +34,32 @@ SYSTEM_PROMPT = """
     5. Keep the answer plain-language and concise. This is informational guidance, not legal advice — do not state or imply otherwise.
 """
 
+
 def format_sources(retrieved) -> str:
     """
     Turns retrieval results into a numbered, labeled block the model can cite by number.
     """
     lines = []
-    for i, (doc, meta) in enumerate(zip(retrieved["documents"][0], retrieved["metadatas"][0]), start=1):
-        citiation = meta.get("act_type", "")
-        if meta.get("section_numbr"):
-            citiation += f", Section {meta['section_number']}"
+    docs = retrieved.get("documents", [[]])[0]
+    metas = retrieved.get("metadatas", [[]])[0]
+    for i, (doc, meta) in enumerate(zip(docs, metas), start=1):
+        citation = meta.get("act_type", "")
+        if meta.get("section_number"):
+            citation += f", Section {meta['section_number']}"
         if meta.get("section_title"):
-            citiation += f" ({meta['section_title']})"
-        lines.append(f"[Source {i}: {citiation}]\n{doc.strip()}")
+            citation += f" ({meta['section_title']})"
+        lines.append(f"[SOURCE {i}: {citation}]\n{doc.strip()}")
     return "\n\n".join(lines)
 
+
 def extracted_cited_sources(answer_text: str) -> set[int]:
-    return {int(n) for n in re.findall(r"\[SOURCE (\d+)\]", answer_text)}
+    """Extract 1-based source indices from [SOURCE N] or [SOURCE 1, 2] tags (case-insensitive)."""
+    cited: set[int] = set()
+    for group in re.findall(r"\[SOURCE\s+(\d+(?:\s*,\s*\d+)*)\]", answer_text, flags=re.IGNORECASE):
+        for num in group.split(","):
+            cited.add(int(num.strip()))
+    return cited
+
 
 def verify_citations(answer_text: str, num_retrieved: int) -> list[str]:
     problems = []
@@ -51,15 +68,71 @@ def verify_citations(answer_text: str, num_retrieved: int) -> list[str]:
     if invalid:
         problems.append(f"Cited source number(s) not among retrieved chunks: {sorted(invalid)}")
     if not cited:
-        problems.append("No [SOURCE N] citiation tags found in the answer.")
+        problems.append("No [SOURCE N] citation tags found in the answer.")
     return problems
+
+
+def _build_sources_list(retrieved, cited_sources: set[int]) -> list[dict]:
+    docs = retrieved.get("documents", [[]])[0]
+    metas = retrieved.get("metadatas", [[]])[0]
+    dists = retrieved.get("distances", [[]])[0]
+    sources = []
+    for i, (doc, meta, dist) in enumerate(zip(docs, metas, dists), start=1):
+        sources.append({
+            "index": i,
+            "used": i in cited_sources,
+            "source_document": meta.get("source_document", ""),
+            "act_type": meta.get("act_type", ""),
+            "section_number": meta.get("section_number", ""),
+            "section_title": meta.get("section_title", ""),
+            "distance": round(float(dist), 4),
+            "text": doc.strip(),
+        })
+    return sources
+
+
+def _generate_with_fallback(genai_client, prompt: str) -> str:
+    """Call GEMINI_MODEL and fall back on transient 5xx or unavailable/rate-limited models."""
+    models_to_try = [GEMINI_MODEL] + [m for m in GEMINI_FALLBACK_MODELS if m != GEMINI_MODEL]
+    last_error = None
+    for model_name in models_to_try:
+        try:
+            response = genai_client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+            )
+            return (response.text or "").strip()
+        except genai_errors.ServerError as exc:
+            last_error = exc
+        except genai_errors.ClientError as exc:
+            if getattr(exc, "code", None) in (404, 429):
+                last_error = exc
+            else:
+                raise
+    raise last_error
+
 
 def answer_query(query: str, collection, embed_model, genai_client):
     prefixed_query = QUERY_INSTRUCTION + query
     query_embedding = embed_model.encode([prefixed_query], normalize_embeddings=True).tolist()
     retrieved = collection.query(query_embeddings=query_embedding, n_results=TOP_K)
- 
-    best_distance = retrieved["distances"][0][0]
+
+    distances = retrieved.get("distances", [[]])[0]
+    if not distances:
+        return {
+            "query": query,
+            "answer": (
+                "I don't have reliable information in my current sources to answer this "
+                "confidently. Please consult a qualified IP professional for this specific query."
+            ),
+            "abstained": True,
+            "best_distance": None,
+            "citation_problems": [],
+            "sources_used": [],
+            "sources": [],
+        }
+
+    best_distance = float(distances[0])
     if best_distance > ABSTENTION_DISTANCE_THRESHOLD:
         return {
             "query": query,
@@ -72,26 +145,25 @@ def answer_query(query: str, collection, embed_model, genai_client):
             "abstained": True,
             "best_distance": best_distance,
             "citation_problems": [],
+            "sources_used": [],
+            "sources": [],
         }
- 
+
     sources_block = format_sources(retrieved)
     prompt = f"{SYSTEM_PROMPT}\n\nSOURCES:\n{sources_block}\n\nQUESTION: {query}\n\nANSWER:"
- 
-    response = genai_client.models.generate_content(
-        model=GEMINI_MODEL,
-        contents=prompt,
-    )
-    answer_text = response.text
- 
+
+    answer_text = _generate_with_fallback(genai_client, prompt)
+    cited_sources = extracted_cited_sources(answer_text)
     problems = verify_citations(answer_text, num_retrieved=len(retrieved["documents"][0]))
- 
+
     return {
         "query": query,
         "answer": answer_text,
         "abstained": False,
         "best_distance": best_distance,
         "citation_problems": problems,
-        "sources_used": sorted(extracted_cited_sources(answer_text)),
+        "sources_used": sorted(cited_sources),
+        "sources": _build_sources_list(retrieved, cited_sources),
     }
     
 TEST_QUERIES = [
