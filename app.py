@@ -20,6 +20,7 @@ Then POST to http://localhost:5000/query with JSON body:
         }
     }
 """
+import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -56,7 +57,14 @@ from classification import (  # scripts/06_classification.py renamed to classifi
 
 FRONTEND_DIST = Path(__file__).parent / "Frontend" / "dist"
 app = Flask(__name__, static_folder=None)
-CORS(app)  # allow requests from React dev server or custom VITE_API_URL origins
+
+allowed_origins_raw = os.environ.get("ALLOWED_ORIGINS", "*").strip()
+allowed_origins = (
+    "*"
+    if allowed_origins_raw == "*"
+    else [o.strip() for o in allowed_origins_raw.split(",") if o.strip()]
+)
+CORS(app, origins=allowed_origins)
 
 # ============================== STARTUP: LOAD ONCE ==============================
 
@@ -64,7 +72,17 @@ print("Loading embedding model (this happens once, not per-request)...")
 EMBED_MODEL = SentenceTransformer(EMBEDDING_MODEL)
 
 CLIENT = chromadb.PersistentClient(path=str(DB_DIR))
-COLLECTION = CLIENT.get_collection(COLLECTION_NAME)
+try:
+    COLLECTION = CLIENT.get_collection(COLLECTION_NAME)
+except Exception:
+    print(f"Collection '{COLLECTION_NAME}' not found — building vector DB from processed chunks...")
+    build_script = Path(__file__).parent / "scripts" / "03_build_vector_db.py"
+    spec = importlib.util.spec_from_file_location("build_vector_db", build_script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.main()
+    CLIENT = chromadb.PersistentClient(path=str(DB_DIR))
+    COLLECTION = CLIENT.get_collection(COLLECTION_NAME)
 
 API_KEY = os.environ.get("GEMINI_API_KEY")
 if not API_KEY:
